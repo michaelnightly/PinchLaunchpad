@@ -95,7 +95,7 @@ Without any permission, PinchLaunchpad lets macOS start pushing the windows, mov
 To remove that pause, the app can swallow the system gesture while the grid is on screen. On macOS 27.3 this requires adding PinchLaunchpad under System Settings > Privacy & Security > System & App Protection Override. Things to know before you grant it:
 
 - macOS shows a long warning, because this permission technically allows an app to observe and control all input. PinchLaunchpad uses it for one thing: dropping the system pinch and spread gesture events while the grid is visible. The code is in [`GestureTap.swift`](Sources/PinchLaunchpad/GestureTap.swift).
-- With the default ad-hoc signature the grant is tied to the exact binary, so it has to be granted again after every rebuild. Set `SIGN_IDENTITY` to your own certificate when building to avoid this.
+- With the default ad-hoc signature the grant is tied to the exact binary, so it has to be granted again after every rebuild. To avoid this, build with your own code-signing certificate (a self-signed one created in Keychain Access is enough): put its name in a `.signing-identity` file in the project root, or set `SIGN_IDENTITY` when building. The grant then follows the certificate and survives rebuilds. Keep the certificate's private key safe, since anything signed with it inherits the grant.
 - If the interception ever fails, the app notices and falls back to the method above.
 
 ## How it works

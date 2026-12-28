@@ -58,6 +58,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        GestureLog.add("reopen -> toggle")
         controller.toggle()
         return false
     }
@@ -71,7 +72,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func spaceChanged() {
-        if controller.phase == .shown, !NSApp.isActive { controller.hide(restoreFocus: false) }
+        if controller.phase == .shown, !NSApp.isActive { controller.hide(restoreFocus: false, reason: "space changed") }
     }
 
     /// 装在“应用程序”文件夹里时，首次运行登记为登录项。之后用户在系统设置里关掉就不再自动打开。
@@ -94,7 +95,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         switch parts[0] {
         case "toggle": controller.toggle()
         case "show": controller.show()
-        case "hide": controller.hide()
+        case "hide": controller.hide(reason: "command")
         case "status":
             guard parts.count > 1 else { return }
             try? statusText().write(toFile: parts[1], atomically: true, encoding: .utf8)

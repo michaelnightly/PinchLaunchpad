@@ -4,6 +4,15 @@ import QuartzCore
 final class LaunchpadWindow: NSWindow {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { true }
+
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .leftMouseDown {
+            // 记下这次点击落在了哪个视图上，排查“点了没反应/点了就退出”时用。
+            let hit = contentView?.hitTest(event.locationInWindow)
+            GestureLog.add("mouseDown hit=\(hit.map { String(describing: type(of: $0)) } ?? "nil") active=\(NSApp.isActive) key=\(isKeyWindow)")
+        }
+        super.sendEvent(event)
+    }
 }
 
 /// 管理启动台窗口的显示、隐藏和开合动画，并对接触控板手势。
@@ -334,8 +343,9 @@ final class LaunchpadController: NSObject {
         animate(to: 1, duration: 0.42) { [weak self] in self?.phase = .shown }
     }
 
-    func hide(animated: Bool = true, restoreFocus: Bool = true) {
+    func hide(animated: Bool = true, restoreFocus: Bool = true, reason: String = "unspecified") {
         guard phase != .hidden else { return }
+        GestureLog.add("hide reason=\(reason) phase=\(phase.rawValue) active=\(NSApp.isActive)")
         interactiveOpening = nil
         holdBackground = false
         hideStartedAt = CACurrentMediaTime()
@@ -398,16 +408,15 @@ final class LaunchpadController: NSObject {
     func toggle() {
         switch phase {
         case .hidden: show()
-        case .shown, .interactive: hide()
-        case .animating: animTo > 0.5 ? hide() : ()
+        case .shown, .interactive: hide(reason: "toggle")
+        case .animating: animTo > 0.5 ? hide(reason: "toggle") : ()
         }
     }
 
     /// 应用失去前台（切到别的应用、点了程序坞等）时收起。
     func appDidResignActive() {
         guard !testMode, modalDepth == 0, phase == .shown || (phase == .animating && animTo > 0.5) else { return }
-        GestureLog.add("resign active -> hide (phase=\(phase.rawValue))")
-        hide(restoreFocus: false)
+        hide(restoreFocus: false, reason: "resign active")
     }
 
     // MARK: 触控板手势
@@ -517,7 +526,7 @@ final class LaunchpadController: NSObject {
             } else if !opening, holdBackground {
                 hideAfterUndoingSystemPush()
             } else {
-                hide(restoreFocus: !opening)
+                hide(restoreFocus: !opening, reason: "gesture")
                 // 张开只关闭启动台。核对系统有没有同时把窗口推开，推开了就推回去。
                 if !opening, !testMode {
                     if GestureTap.shared.canBlock {

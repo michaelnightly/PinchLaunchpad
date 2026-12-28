@@ -85,6 +85,7 @@ extension RootView {
 
     override func mouseDown(with event: NSEvent) {
         let p = convert(event.locationInWindow, from: nil)
+        downReceived = true
         downPoint = p
         downKey = nil
         downGrid = nil
@@ -165,6 +166,9 @@ extension RootView {
         let p = convert(event.locationInWindow, from: nil)
         longPress?.cancel()
         longPress = nil
+        // 只认按下也落在本视图上的点击：按下落在搜索框等其他视图上时，抬起不算“点了空白处”。
+        let pressedHere = downReceived
+        downReceived = false
         if drag != nil {
             downKey = nil
             endDrag()
@@ -203,7 +207,12 @@ extension RootView {
             setJiggling(false)
             return
         }
-        controller.hide()
+        guard pressedHere else {
+            GestureLog.add("mouseUp without mouseDown on grid, ignored")
+            return
+        }
+        if let box = searchBox, box.frame.insetBy(dx: -6, dy: -6).contains(superview?.convert(p, from: self) ?? .zero) { return }
+        controller.hide(reason: "blank click")
     }
 
     private func deleteBadgeHit(at local: CGPoint, in grid: GridLayer) -> String? {
@@ -747,7 +756,7 @@ extension RootView {
             let choice = failed.runModal()
             controller.modalDepth -= 1
             if choice == .alertFirstButtonReturn {
-                controller.hide(restoreFocus: false)
+                controller.hide(restoreFocus: false, reason: "show in finder")
                 NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
             } else {
                 window.makeKeyAndOrderFront(nil)

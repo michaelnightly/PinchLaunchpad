@@ -147,9 +147,25 @@ final class SearchBox: NSView, NSTextFieldDelegate {
         onChange?(value)
     }
 
+    /// 点击统一由搜索框自己接：玻璃底板等子视图不参与，免得它们吞掉按下或抬起。
+    /// 输入中时，文字区域和清除按钮照常响应。
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        guard !isHidden, frame.contains(point) else { return nil }
+        if isActive {
+            let local = convert(point, from: superview)
+            if !clearButton.isHidden, clearButton.frame.insetBy(dx: -4, dy: -4).contains(local) { return clearButton }
+            if field.frame.contains(local) { return field.hitTest(local) ?? field }
+        }
+        return self
+    }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
     override func mouseDown(with event: NSEvent) {
         activate()
     }
+
+    override func mouseUp(with event: NSEvent) {}
 
     func controlTextDidChange(_ obj: Notification) {
         textChanged()

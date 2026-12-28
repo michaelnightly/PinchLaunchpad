@@ -21,8 +21,11 @@ cp "$BIN" "$APP/Contents/MacOS/$NAME"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp -R Resources/zh-Hans.lproj Resources/en.lproj "$APP/Contents/Resources/"
 if [ -f Resources/AppIcon.icns ]; then cp Resources/AppIcon.icns "$APP/Contents/Resources/"; fi
-# 默认用临时签名；设置 SIGN_IDENTITY 可以换成自己的证书（签名固定后，重新编译不用重新授权）。
-codesign --force --sign "${SIGN_IDENTITY:--}" --identifier $BUNDLE_ID "$APP" 2>&1 | grep -v 'replacing existing signature' || true
+# 默认用临时签名。想用自己的证书（签名固定后，重新编译不用重新授权），
+# 可以设置 SIGN_IDENTITY，或把证书名写进项目根目录的 .signing-identity 文件（不纳入版本管理）。
+IDENTITY="${SIGN_IDENTITY:-$(cat .signing-identity 2>/dev/null || echo -)}"
+codesign --force --sign "$IDENTITY" --identifier $BUNDLE_ID "$APP" 2>&1 | grep -v 'replacing existing signature' || true
+codesign --verify --strict "$APP" || { echo "signing failed"; exit 1; }
 echo "built $APP"
 
 if [ "${1:-}" = "--install" ]; then

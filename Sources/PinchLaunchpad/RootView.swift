@@ -19,6 +19,8 @@ final class RootView: NSView, NSTextFieldDelegate {
     let selectionLayer = CALayer()
     let dragLayer = CALayer()
     weak var searchBox: SearchBox?
+    /// 最近一次鼠标按下是否落在本视图上。
+    var downReceived = false
 
     var mainLayers: [String: ItemLayer] = [:]
     var folderLayers: [String: ItemLayer] = [:]
@@ -274,7 +276,7 @@ final class RootView: NSView, NSTextFieldDelegate {
         NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: path), configuration: config) { _, error in
             if let error { log("launch failed: \(error.localizedDescription)") }
         }
-        controller.hide(restoreFocus: false)
+        controller.hide(restoreFocus: false, reason: "launch")
     }
 
     // MARK: 文件夹
@@ -576,7 +578,7 @@ final class RootView: NSView, NSTextFieldDelegate {
         } else if jiggling {
             setJiggling(false)
         } else {
-            controller.hide()
+            controller.hide(reason: "esc")
         }
     }
 
