@@ -189,33 +189,44 @@ final class LaunchpadController: NSObject {
     var hasFolderGlass: Bool { folderGlass != nil }
 
     /// 文件夹展开/收起时，玻璃面板跟着从文件夹图标处放大或缩回。tile 为主视图坐标（左上角原点）。
-    func setFolderGlass(open: Bool, tile: CGRect?, animated: Bool, duration: CFTimeInterval, timing: CAMediaTimingFunction) {
+    func setFolderGlass(open: Bool, tile: CGRect?, animated: Bool) {
         guard let glass = folderGlass, let layer = glass.layer else { return }
         folderGlassShown = open
+        let current = layer.presentation()?.transform ?? CATransform3DIdentity
         layer.removeAnimation(forKey: "folder.transform")
         layer.removeAnimation(forKey: "folder.opacity")
         let shownAlpha = Float(layer.presentation()?.opacity ?? layer.opacity)
         glass.alphaValue = open ? progress : 0
-        guard animated, let tile else { return }
+        guard animated else { return }
         let panel = glass.frame
-        let small = flipped(tile, in: container.bounds)
+        // 找不到图标位置时，和图标一样从面板中央的一小块放大。
+        let small = tile.map { flipped($0, in: container.bounds) } ?? panel.insetBy(dx: panel.width * 0.38, dy: panel.height * 0.38)
         let anchor = layer.position
         let sx = small.width / panel.width
         let sy = small.height / panel.height
         let tx = small.midX - anchor.x - sx * (panel.midX - anchor.x)
         let ty = small.midY - anchor.y - sy * (panel.midY - anchor.y)
         let shrunk = CATransform3DConcat(CATransform3DMakeScale(sx, sy, 1), CATransform3DMakeTranslation(tx, ty, 0))
-        let move = CABasicAnimation(keyPath: "transform")
-        move.fromValue = NSValue(caTransform3D: open ? shrunk : CATransform3DIdentity)
+        // 和面板里的图标用同一组弹簧参数，同一时刻开始，所以两边同步。
+        let spring = open ? FolderSpring.open : FolderSpring.close
+        let move = CASpringAnimation(keyPath: "transform")
+        move.fromValue = NSValue(caTransform3D: open ? shrunk : current)
         move.toValue = NSValue(caTransform3D: open ? CATransform3DIdentity : shrunk)
-        move.duration = duration
-        move.timingFunction = timing
+        move.mass = 1
+        move.stiffness = spring.stiffness
+        move.damping = spring.damping
+        move.duration = move.settlingDuration
         layer.add(move, forKey: "folder.transform")
         let fade = CABasicAnimation(keyPath: "opacity")
         fade.fromValue = open ? 0 : shownAlpha
         fade.toValue = open ? Float(progress) : 0
-        fade.duration = open ? duration * 0.55 : duration * 0.85
-        fade.timingFunction = timing
+        fade.duration = open ? 0.16 : 0.17
+        fade.timingFunction = open ? .easeOut : .standard
+        if !open {
+            // 先缩回去一段再淡出，和主网格里的文件夹图标交接。
+            fade.beginTime = layer.convertTime(CACurrentMediaTime(), from: nil) + 0.1
+            fade.fillMode = .backwards
+        }
         layer.add(fade, forKey: "folder.opacity")
     }
 

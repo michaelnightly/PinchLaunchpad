@@ -66,8 +66,12 @@ enum L {
 extension CAMediaTimingFunction {
     static let easeOut = CAMediaTimingFunction(controlPoints: 0.2, 0.8, 0.2, 1.0)
     static let standard = CAMediaTimingFunction(controlPoints: 0.4, 0.0, 0.2, 1.0)
-    /// 文件夹展开：起步快，收尾缓。
-    static let folder = CAMediaTimingFunction(controlPoints: 0.22, 0.9, 0.24, 1.0)
+}
+
+/// 文件夹展开、收起用的弹簧参数。展开慢一些，从静止起步逐渐放大，末尾略过冲再停稳；收起快一些，基本不回弹。
+enum FolderSpring {
+    static let open: (stiffness: CGFloat, damping: CGFloat) = (170, 22)
+    static let close: (stiffness: CGFloat, damping: CGFloat) = (260, 30)
 }
 
 func withoutActions(_ body: () -> Void) {
@@ -79,14 +83,18 @@ func withoutActions(_ body: () -> Void) {
 
 extension CALayer {
     /// 设置最终值，并从当前显示值过渡过去。
-    func animate(_ keyPath: String, to value: Any, duration: CFTimeInterval = 0.3,
-                 timing: CAMediaTimingFunction = .easeOut, completion: (() -> Void)? = nil) {
-        let from = (presentation() ?? self).value(forKeyPath: keyPath)
+    func animate(_ keyPath: String, from start: Any? = nil, to value: Any, duration: CFTimeInterval = 0.3,
+                 delay: CFTimeInterval = 0, timing: CAMediaTimingFunction = .easeOut, completion: (() -> Void)? = nil) {
+        let from = start ?? (presentation() ?? self).value(forKeyPath: keyPath)
         let anim = CABasicAnimation(keyPath: keyPath)
         anim.fromValue = from
         anim.toValue = value
         anim.duration = duration
         anim.timingFunction = timing
+        if delay > 0 {
+            anim.beginTime = convertTime(CACurrentMediaTime(), from: nil) + delay
+            anim.fillMode = .backwards
+        }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         if let completion { CATransaction.setCompletionBlock(completion) }
@@ -96,9 +104,9 @@ extension CALayer {
     }
 
     /// 弹簧过渡：从当前显示值出发，略带回弹地停到目标值。delay 期间保持原样。
-    func spring(_ keyPath: String, to value: Any, stiffness: CGFloat = 300, damping: CGFloat = 27,
+    func spring(_ keyPath: String, from start: Any? = nil, to value: Any, stiffness: CGFloat = 300, damping: CGFloat = 27,
                 delay: CFTimeInterval = 0, completion: (() -> Void)? = nil) {
-        let from = (presentation() ?? self).value(forKeyPath: keyPath)
+        let from = start ?? (presentation() ?? self).value(forKeyPath: keyPath)
         let anim = CASpringAnimation(keyPath: keyPath)
         anim.fromValue = from
         anim.toValue = value
