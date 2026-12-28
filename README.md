@@ -30,6 +30,7 @@ PinchLaunchpad keeps Show Desktop on and restores the layering. A spread inside 
 **Looks and behaves like the original**
 
 - Full-screen grid over a blurred copy of your wallpaper
+- The Dock is hidden while the grid is open. Right-click an empty area and untick **Hide Dock** to keep it visible; the grid then leaves room for it
 - Pages, folders and search
 - Drag to reorder, drag one app onto another to create a folder, rename folders in place
 - Press and hold (or hold Option) to enter jiggle mode and move apps to the Trash
@@ -56,7 +57,7 @@ Based on the documentation of other open-source Launchpad replacements as of Dec
 | :--- | :--- | :--- |
 | Opening | Hotkey, hot corner or Dock icon. Pinch support, where offered, is often marked experimental, relies on a bundled multitouch library, or asks for Input Monitoring | Pinch is the primary way in. No library, no permission |
 | Closing with a spread | Conflicts with Show Desktop. The advice is to disable Show Desktop or close with another gesture | Works with Show Desktop left on: first spread closes, second spread shows the desktop |
-| Customisation | Settings for grid size, icon size, hot corners, shortcuts | None. It looks and behaves like the original and that is the whole design |
+| Customisation | Settings for grid size, icon size, hot corners, shortcuts | One option (hide or keep the Dock). Otherwise it looks and behaves like the original and that is the whole design |
 | Installation | A download or a Homebrew cask | Build from source for now |
 
 If you want a configurable launcher with many options and a ready-made installer, [LaunchNext](https://github.com/RoversX/LaunchNext) is the most complete project I know of. If what you miss is the original gesture behaviour, that is what PinchLaunchpad is for.
@@ -114,7 +115,7 @@ A running instance accepts commands, which is useful for binding a hotkey with a
 /Applications/PinchLaunchpad.app/Contents/MacOS/PinchLaunchpad --cmd toggle
 ```
 
-`show` and `hide` are also available.
+`show`, `hide`, `dock:hide` and `dock:show` are also available.
 
 ## Files
 

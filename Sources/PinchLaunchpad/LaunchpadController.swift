@@ -58,10 +58,39 @@ final class LaunchpadController: NSObject {
 
     /// 自测模式：窗口放到桌面壁纸之下、不抢焦点，既不打扰正在用电脑的人，也不受其操作影响。
     var testMode = false {
-        didSet {
-            let key: CGWindowLevelKey = testMode ? .desktopWindow : .dockWindow
-            window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(key)) - 1)
+        didSet { applyWindowLevel() }
+    }
+
+    /// 启动台显示时是否隐藏程序坞（默认隐藏）。隐藏的做法是把窗口放到程序坞上面盖住它，不改任何系统设置；
+    /// 不隐藏时窗口在程序坞下面，版面给程序坞让出位置。
+    var hidesDock: Bool {
+        get { UserDefaults.standard.object(forKey: "hideDock") as? Bool ?? true }
+        set {
+            guard newValue != hidesDock else { return }
+            UserDefaults.standard.set(newValue, forKey: "hideDock")
+            applyWindowLevel()
+            if phase != .hidden { updateLayout(for: window.screen ?? NSScreen.main ?? NSScreen.screens[0]) }
         }
+    }
+
+    var windowLevel: Int { window.level.rawValue }
+
+    private func applyWindowLevel() {
+        let level: Int
+        if testMode {
+            level = Int(CGWindowLevelForKey(.desktopWindow)) - 1
+        } else {
+            level = Int(CGWindowLevelForKey(.dockWindow)) + (hidesDock ? 1 : -1)
+        }
+        window.level = NSWindow.Level(rawValue: level)
+    }
+
+    private func updateLayout(for screen: NSScreen) {
+        let metrics = Metrics(screen: screen, reserveDock: !hidesDock)
+        guard metrics != root.m else { return }
+        AppCatalog.shared.setIconPixels(Int((metrics.iconSize * metrics.scale).rounded(.up)))
+        layoutViews(metrics: metrics)
+        root.rebuild(metrics: metrics)
     }
 
     /// 启动台此刻是否盖着整个屏幕（显示中，或正在跟着手指开合）。
@@ -73,11 +102,11 @@ final class LaunchpadController: NSObject {
 
     func setUp() {
         let screen = NSScreen.main ?? NSScreen.screens[0]
-        let metrics = Metrics(screen: screen)
+        let metrics = Metrics(screen: screen, reserveDock: !hidesDock)
         AppCatalog.shared.setIconPixels(Int((metrics.iconSize * metrics.scale).rounded(.up)))
 
         window = LaunchpadWindow(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
-        window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)) - 1)
+        applyWindowLevel()
         window.isOpaque = false
         window.backgroundColor = .clear
         window.hasShadow = false
@@ -272,12 +301,7 @@ final class LaunchpadController: NSObject {
         let mouse = NSEvent.mouseLocation
         let screen = NSScreen.screens.first { $0.frame.contains(mouse) } ?? NSScreen.main ?? NSScreen.screens[0]
         if window.frame != screen.frame { window.setFrame(screen.frame, display: false) }
-        let metrics = Metrics(screen: screen)
-        if metrics != root.m {
-            AppCatalog.shared.setIconPixels(Int((metrics.iconSize * metrics.scale).rounded(.up)))
-            layoutViews(metrics: metrics)
-            root.rebuild(metrics: metrics)
-        }
+        updateLayout(for: screen)
         searchHidden = false
         root.prepareForShow()
         Wallpaper.blurred(for: screen) { [weak self] image in self?.setBackground(image) }

@@ -65,6 +65,24 @@ extension RootView {
 
     // MARK: 鼠标
 
+    /// 在空白处点右键：弹出选项菜单（目前只有“隐藏程序坞”）。
+    override func rightMouseDown(with event: NSEvent) {
+        guard drag == nil, renameField == nil, openFolderKey == nil, !jiggling else { return }
+        let p = convert(event.locationInWindow, from: nil)
+        let grid = activeGrid
+        guard grid.key(at: pointInGrid(p, grid)) == nil else { return }
+        let menu = NSMenu()
+        let item = NSMenuItem(title: L.hideDock, action: #selector(toggleHideDock), keyEquivalent: "")
+        item.target = self
+        item.state = controller.hidesDock ? .on : .off
+        menu.addItem(item)
+        NSMenu.popUpContextMenu(menu, with: event, for: self)
+    }
+
+    @objc private func toggleHideDock() {
+        controller.hidesDock.toggle()
+    }
+
     override func mouseDown(with event: NSEvent) {
         let p = convert(event.locationInWindow, from: nil)
         downPoint = p

@@ -14,6 +14,7 @@ enum L {
     static var cancel: String { zh ? "取消" : "Cancel" }
     static var ok: String { zh ? "好" : "OK" }
     static var showInFinder: String { zh ? "在访达中显示" : "Show in Finder" }
+    static var hideDock: String { zh ? "隐藏程序坞" : "Hide Dock" }
 
     static func deleteTitle(_ name: String) -> String {
         zh ? "你确定要删除应用程序“\(name)”吗？" : "Are you sure you want to delete the application “\(name)”?"

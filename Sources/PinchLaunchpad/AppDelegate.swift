@@ -114,6 +114,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             case "reinstall": GestureTap.shared.reinstall()
             default: break
             }
+        case "dock":
+            // dock:hide / dock:show —— 启动台显示时隐藏或保留程序坞。
+            guard parts.count > 1 else { return }
+            controller.hidesDock = parts[1] != "show"
         case "learned":
             // learned / learned:on / learned:off —— 清掉或直接设定“系统的显示桌面手势是否开着”的判断。
             if parts.count > 1, parts[1] == "on" || parts[1] == "off" {
@@ -161,7 +165,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         var lines: [String] = []
         lines.append("bundlePath=\(Bundle.main.bundlePath)")
         lines.append("touch: devices=\(monitor.deviceCount) frames=\(monitor.frames) gestures=\(monitor.gestures) error=\(monitor.lastError ?? "none")")
-        lines.append("window: \(controller.statusDescription())")
+        lines.append("window: \(controller.statusDescription()) level=\(controller.windowLevel) hidesDock=\(controller.hidesDock)")
         lines.append("apps=\(catalog.apps.count) pages=\(store.pages.map { $0.count }) folders=\(store.folders.mapValues { $0.apps.count })")
         lines.append("import: \(store.importSummary ?? (store.importedLegacy ? "done earlier" : "none"))")
         lines.append("gesture: \(DesktopGesture.statusDescription)")

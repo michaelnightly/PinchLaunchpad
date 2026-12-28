@@ -27,15 +27,16 @@ struct Metrics: Equatable {
     var itemWidth: CGFloat { cellW - 6 }
     var itemHeight: CGFloat { iconSize + labelGap + labelHeight }
 
-    init(screen: NSScreen) {
+    /// reserveDock：程序坞留在启动台上面时，版面给它让出位置；程序坞被盖住时用整块屏幕。
+    init(screen: NSScreen, reserveDock: Bool) {
         let frame = screen.frame
         let visible = screen.visibleFrame
         self.init(size: frame.size,
                   scale: screen.backingScaleFactor,
                   topSafe: screen.safeAreaInsets.top,
-                  leftInset: max(0, visible.minX - frame.minX),
-                  rightInset: max(0, frame.maxX - visible.maxX),
-                  bottomInset: max(0, visible.minY - frame.minY))
+                  leftInset: reserveDock ? max(0, visible.minX - frame.minX) : 0,
+                  rightInset: reserveDock ? max(0, frame.maxX - visible.maxX) : 0,
+                  bottomInset: reserveDock ? max(0, visible.minY - frame.minY) : 0)
     }
 
     init(size: CGSize, scale: CGFloat, topSafe: CGFloat, leftInset: CGFloat, rightInset: CGFloat, bottomInset: CGFloat) {
