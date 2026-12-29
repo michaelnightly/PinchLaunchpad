@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 NAME=PinchLaunchpad
-BUNDLE_ID=io.github.michael909624.PinchLaunchpad
+BUNDLE_ID=io.github.michaelnightly.PinchLaunchpad
 
 mkdir -p build
 BIN=build/$NAME

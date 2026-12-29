@@ -115,6 +115,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             case "reinstall": GestureTap.shared.reinstall()
             default: break
             }
+        case "login":
+            // login:on / login:off —— 登记或取消开机自动启动。
+            guard parts.count > 1 else { return }
+            do {
+                if parts[1] == "off" {
+                    try SMAppService.mainApp.unregister()
+                } else if SMAppService.mainApp.status != .enabled {
+                    try SMAppService.mainApp.register()
+                }
+                UserDefaults.standard.set(true, forKey: "loginItemConfigured")
+            } catch {
+                log("login item change failed: \(error.localizedDescription)")
+            }
         case "dock":
             // dock:hide / dock:show —— 启动台显示时隐藏或保留程序坞。
             guard parts.count > 1 else { return }

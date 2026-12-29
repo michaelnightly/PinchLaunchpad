@@ -1,7 +1,7 @@
 import AppKit
 import QuartzCore
 
-let appBundleID = "io.github.michael909624.PinchLaunchpad"
+let appBundleID = "io.github.michaelnightly.PinchLaunchpad"
 
 /// 界面文案，按系统首选语言在简体中文和英文之间切换。
 enum L {
