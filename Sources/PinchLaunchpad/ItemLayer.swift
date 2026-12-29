@@ -202,21 +202,25 @@ final class ItemLayer: CALayer {
         return CGRect(x: center.x - side / 2, y: center.y - side / 2, width: side, height: side)
     }
 
+    /// 九宫格里第 slot 个小图标显示的图片；这一格空着时为 nil。
+    func miniContents(_ slot: Int) -> Any? {
+        slot < minis.count ? minis[slot].contents : nil
+    }
+
     /// 图标（不含名称）中心相对本图层锚点的偏移。
     var iconOffset: CGPoint {
         CGPoint(x: iconRect.midX - bounds.width * anchorPoint.x, y: iconRect.midY - bounds.height * anchorPoint.y)
     }
 
-    /// 九宫格小图标整体显示或隐藏。文件夹展开时，小图标由飞出去的应用图标顶替；收起时再接回来。
-    func fadeMinis(from start: Float? = nil, to opacity: Float, duration: CFTimeInterval = 0, delay: CFTimeInterval = 0) {
-        for mini in minis {
-            if duration > 0 {
-                mini.animate("opacity", from: start, to: opacity, duration: duration, delay: delay, timing: .standard)
-            } else {
-                withoutActions {
-                    mini.removeAnimation(forKey: "opacity")
-                    mini.opacity = opacity
-                }
+    /// 文件夹底板连同里面的小图标整体显示或隐藏。展开时由长大的底板和飞出去的应用图标顶替；收起时再接回来。
+    func fadeTile(from start: Float? = nil, to opacity: Float, duration: CFTimeInterval = 0, delay: CFTimeInterval = 0) {
+        guard let tile else { return }
+        if duration > 0 {
+            tile.animate("opacity", from: start, to: opacity, duration: duration, delay: delay, timing: .standard)
+        } else {
+            withoutActions {
+                tile.removeAnimation(forKey: "opacity")
+                tile.opacity = opacity
             }
         }
     }
@@ -249,6 +253,8 @@ final class ItemLayer: CALayer {
     // MARK: 状态
 
     func setPressed(_ on: Bool) {
+        // 文件夹按下时不变暗：松手那一刻要直接从图标本身展开，中间不能有别的变化。
+        guard tile == nil else { return }
         withoutActions { dim.isHidden = !on }
     }
 

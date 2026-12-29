@@ -99,6 +99,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case "status":
             guard parts.count > 1 else { return }
             try? statusText().write(toFile: parts[1], atomically: true, encoding: .utf8)
+        case "frames":
+            // frames:<目录> —— 自测：之后每次鼠标按下，逐帧截取动画存到该目录。
+            guard parts.count > 1 else { return }
+            controller.captureFrames(to: parts[1])
         case "snapshot":
             guard parts.count > 1 else { return }
             controller.snapshot(to: parts[1])

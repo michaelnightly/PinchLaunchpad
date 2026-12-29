@@ -91,9 +91,10 @@ extension CALayer {
         anim.toValue = value
         anim.duration = duration
         anim.timingFunction = timing
+        // 开始时刻之前一律保持起始值。否则改动提交后、动画起效前如果画了一帧，画出来的是目标值，会闪一下。
+        anim.fillMode = .backwards
         if delay > 0 {
             anim.beginTime = convertTime(CACurrentMediaTime(), from: nil) + delay
-            anim.fillMode = .backwards
         }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -114,9 +115,9 @@ extension CALayer {
         anim.stiffness = stiffness
         anim.damping = damping
         anim.duration = anim.settlingDuration
+        anim.fillMode = .backwards
         if delay > 0 {
             anim.beginTime = convertTime(CACurrentMediaTime(), from: nil) + delay
-            anim.fillMode = .backwards
         }
         CATransaction.begin()
         CATransaction.setDisableActions(true)

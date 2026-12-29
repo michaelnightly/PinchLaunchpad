@@ -121,6 +121,8 @@ extension RootView {
         downKey = key
         downGrid = grid
         grid.itemLayer(key)?.setPressed(true)
+        // 上一个文件夹还在收起的过程中就不提前准备，免得把正在缩回去的图标换掉。
+        if grid === mainGrid, openFolderKey == nil, folderContainer.isHidden, store.folders[key] != nil { prepareFolder(key) }
         if grid !== resultGrid {
             longPress?.cancel()
             longPress = schedule(0.55) { [weak self] in

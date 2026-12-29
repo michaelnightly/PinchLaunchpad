@@ -5,8 +5,12 @@ final class LaunchpadWindow: NSWindow {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { true }
 
+    /// 自测用：鼠标按下时通知一声（见 captureFrames）。
+    var onMouseDown: (() -> Void)?
+
     override func sendEvent(_ event: NSEvent) {
         if event.type == .leftMouseDown {
+            onMouseDown?()
             // 记下这次点击落在了哪个视图上，排查“点了没反应/点了就退出”时用。
             let hit = contentView?.hitTest(event.locationInWindow)
             GestureLog.add("mouseDown hit=\(hit.map { String(describing: type(of: $0)) } ?? "nil") active=\(NSApp.isActive) key=\(isKeyWindow)")
@@ -216,6 +220,7 @@ final class LaunchpadController: NSObject {
         move.stiffness = spring.stiffness
         move.damping = spring.damping
         move.duration = move.settlingDuration
+        move.fillMode = .backwards
         layer.add(move, forKey: "folder.transform")
         let fade = CABasicAnimation(keyPath: "opacity")
         fade.fromValue = open ? 0 : shownAlpha
@@ -223,10 +228,10 @@ final class LaunchpadController: NSObject {
         // 展开时起步放缓：最初几帧面板还很小、圆角被压扁，这时让文件夹图标自己的底板留着。
         fade.duration = open ? 0.18 : 0.17
         fade.timingFunction = .standard
+        fade.fillMode = .backwards
         if !open {
             // 先缩回去一段再淡出，和主网格里的文件夹图标交接。
             fade.beginTime = layer.convertTime(CACurrentMediaTime(), from: nil) + 0.1
-            fade.fillMode = .backwards
         }
         layer.add(fade, forKey: "folder.opacity")
     }
@@ -558,6 +563,36 @@ final class LaunchpadController: NSObject {
     }
 
     /// 把当前窗口内容存成 PNG（仅供自测）。
+    /// 自测用：之后每次鼠标按下，连续截取本窗口 0.8 秒内实际显示的画面存到 dir，用来逐帧检查动画。
+    /// 文件名是 r<第几次按下>-<按下后的毫秒数>.jpg。配合自测模式用，窗口在壁纸下面也能截到。
+    func captureFrames(to dir: String) {
+        var round = 0
+        window.onMouseDown = { [weak self] in
+            guard let self, round < 20 else { return }
+            round += 1
+            let round = round
+            let number = UInt32(self.window.windowNumber)
+            let start = CACurrentMediaTime()
+            DispatchQueue.global(qos: .userInteractive).async {
+                typealias CaptureFn = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+                guard let p = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") else { return }
+                let capture = unsafeBitCast(p, to: CaptureFn.self)
+                var frames: [(Int, CGImage)] = []
+                while CACurrentMediaTime() - start < 0.8, frames.count < 62 {
+                    let ms = Int((CACurrentMediaTime() - start) * 1000)
+                    if let image = capture(.null, 1 << 3, number, (1 << 0) | (1 << 4))?.takeRetainedValue() { frames.append((ms, image)) }
+                    usleep(8000)
+                }
+                for (ms, image) in frames {
+                    let rep = NSBitmapImageRep(cgImage: image)
+                    let name = String(format: "%@/r%d-%04d.jpg", dir, round, ms)
+                    try? rep.representation(using: .jpeg, properties: [.compressionFactor: 0.8])?.write(to: URL(fileURLWithPath: name))
+                }
+                GestureLog.add("capture round \(round): \(frames.count) frames")
+            }
+        }
+    }
+
     func snapshot(to path: String) {
         typealias CaptureFn = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
         var image: CGImage?
