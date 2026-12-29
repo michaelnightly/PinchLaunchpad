@@ -58,19 +58,33 @@ Based on the documentation of other open-source Launchpad replacements as of Dec
 | Opening | Hotkey, hot corner or Dock icon. Pinch support, where offered, is often marked experimental, relies on a bundled multitouch library, or asks for Input Monitoring | Pinch is the primary way in. No library, no permission |
 | Closing with a spread | Conflicts with Show Desktop. The advice is to disable Show Desktop or close with another gesture | Works with Show Desktop left on: first spread closes, second spread shows the desktop |
 | Customisation | Settings for grid size, icon size, hot corners, shortcuts | One option (hide or keep the Dock). Otherwise it looks and behaves like the original and that is the whole design |
-| Installation | A download or a Homebrew cask | Build from source for now |
+| Installation | A download or a Homebrew cask | A prebuilt app that is not notarized, so the first launch has to be allowed by hand; or build from source |
 
 If you want a configurable launcher with many options and a ready-made installer, [LaunchNext](https://github.com/RoversX/LaunchNext) is the most complete project I know of. If what you miss is the original gesture behaviour, that is what PinchLaunchpad is for.
 
 ## Requirements
 
 - Apple Silicon Mac with a built-in trackpad or a Magic Trackpad
-- Developed and tested on macOS 27.3 beta only. Other versions, including macOS 26, are untested
-- Xcode Command Line Tools to build (`xcode-select --install`)
+- Developed and tested on macOS 27.3 only. Other versions, including macOS 26, are untested
+- Building from source needs the Xcode Command Line Tools (`xcode-select --install`)
 
 ## Install
 
-There is no prebuilt download yet. Build from source:
+### Download the prebuilt app
+
+1. Download `PinchLaunchpad-x.y.z.zip` from the [Releases](https://github.com/michaelnightly/PinchLaunchpad/releases/latest) page, unzip it and drag PinchLaunchpad into the Applications folder.
+2. Double-click it. The app is not notarized by Apple, so macOS says it cannot be verified and refuses to open it. This is expected.
+3. Open System Settings > Privacy & Security, find the message about PinchLaunchpad near the bottom of the page, click "Open Anyway" and confirm. From then on it opens normally.
+
+Steps 2 and 3 can be replaced by one command in Terminal:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/PinchLaunchpad.app
+```
+
+Every release lists a SHA-256 checksum for the download. If you would rather not allow an app that is not notarized, build it yourself as described below.
+
+### Build from source
 
 ```bash
 git clone https://github.com/michaelnightly/PinchLaunchpad.git
@@ -95,7 +109,8 @@ Without any permission, PinchLaunchpad lets macOS start pushing the windows, mov
 To remove that pause, the app can swallow the system gesture while the grid is on screen. On macOS 27.3 this requires adding PinchLaunchpad under System Settings > Privacy & Security > System & App Protection Override. Things to know before you grant it:
 
 - macOS shows a long warning, because this permission technically allows an app to observe and control all input. PinchLaunchpad uses it for one thing: dropping the system pinch and spread gesture events while the grid is visible. The code is in [`GestureTap.swift`](Sources/PinchLaunchpad/GestureTap.swift).
-- With the default ad-hoc signature the grant is tied to the exact binary, so it has to be granted again after every rebuild. To avoid this, build with your own code-signing certificate (a self-signed one created in Keychain Access is enough): put its name in a `.signing-identity` file in the project root, or set `SIGN_IDENTITY` when building. The grant then follows the certificate and survives rebuilds. Keep the certificate's private key safe, since anything signed with it inherits the grant.
+- The prebuilt app is signed with the same certificate in every release. The grant follows the certificate, so it does not have to be granted again after an update.
+- When you build from source, the default ad-hoc signature ties the grant to the exact binary, so it has to be granted again after every rebuild. To avoid this, build with your own code-signing certificate (a self-signed one created in Keychain Access is enough): put its name in a `.signing-identity` file in the project root, or set `SIGN_IDENTITY` when building. The grant then follows the certificate and survives rebuilds. Keep the certificate's private key safe, since anything signed with it inherits the grant.
 - If the interception ever fails, the app notices and falls back to the method above.
 
 ## How it works
@@ -115,7 +130,7 @@ A running instance accepts commands, which is useful for binding a hotkey with a
 /Applications/PinchLaunchpad.app/Contents/MacOS/PinchLaunchpad --cmd toggle
 ```
 
-`show`, `hide`, `dock:hide` and `dock:show` are also available.
+`show`, `hide`, `dock:hide` and `dock:show` are also available, as are `login:on` and `login:off` to turn launch at login on or off.
 
 ## Files
 
@@ -127,7 +142,7 @@ A running instance accepts commands, which is useful for binding a hotkey with a
 - Only verified on one machine (14-inch MacBook Pro, single display)
 - Intel Macs are not supported by the build script
 - No settings window
-- No prebuilt, notarized download yet
+- The prebuilt app is not notarized by Apple, so the first launch has to be allowed by hand
 
 Bug reports with the gesture log attached are welcome.
 

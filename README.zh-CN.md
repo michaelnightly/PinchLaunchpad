@@ -58,19 +58,33 @@ PinchLaunchpad 保留“显示桌面”，并把分层逻辑还原了回来：�
 | 打开方式 | 快捷键、触发角或程序坞图标。提供抓拢手势的，有的标注为实验性功能，有的依赖第三方多点触控库，有的需要“输入监控”权限 | 抓拢是主要的打开方式，不依赖第三方库，不需要权限 |
 | 张开关闭 | 和“显示桌面”冲突，建议关掉“显示桌面”或改用别的手势关闭 | “显示桌面”保持开启：第一次张开关闭网格，第二次张开显示桌面 |
 | 自定义 | 提供网格大小、图标大小、触发角、快捷键等设置 | 只有一个选项（隐藏或保留程序坞）。其余外观和行为照原版来，这就是全部设计 |
-| 安装 | 提供安装包或 Homebrew | 目前需要从源码编译 |
+| 安装 | 提供安装包或 Homebrew | 提供编译好的应用，未经公证，首次打开要手动放行；也可以从源码编译 |
 
 如果你想要选项丰富、有现成安装包的启动器，[LaunchNext](https://github.com/RoversX/LaunchNext) 是我了解到的最完整的项目。如果你怀念的是原版的手势逻辑，PinchLaunchpad 就是为此做的。
 
 ## 环境要求
 
 - Apple 芯片的 Mac，带内建触控板或妙控板
-- 只在 macOS 27.3 beta 上开发和测试过，其他版本（包括 macOS 26）未验证
-- 编译需要 Xcode 命令行工具（`xcode-select --install`）
+- 只在 macOS 27.3 上开发和测试过，其他版本（包括 macOS 26）未验证
+- 从源码编译需要 Xcode 命令行工具（`xcode-select --install`）
 
 ## 安装
 
-目前没有编译好的安装包，需要从源码编译：
+### 下载编译好的应用
+
+1. 在 [Releases](https://github.com/michaelnightly/PinchLaunchpad/releases/latest) 页面下载 `PinchLaunchpad-x.y.z.zip`，解压后把 PinchLaunchpad 拖进“应用程序”文件夹。
+2. 双击打开。应用没有经过 Apple 公证，macOS 会提示无法验证并拒绝打开，这是预期行为。
+3. 打开 系统设置 > 隐私与安全，在页面下方找到关于 PinchLaunchpad 的提示，点“仍要打开”并确认。之后就能正常打开。
+
+第 2、3 步也可以用终端里的一条命令代替：
+
+```bash
+xattr -dr com.apple.quarantine /Applications/PinchLaunchpad.app
+```
+
+每个版本的下载页都附有 SHA-256 校验值。不想放行未公证的应用，可以按下面的方式自己编译。
+
+### 从源码编译
 
 ```bash
 git clone https://github.com/michaelnightly/PinchLaunchpad.git
@@ -95,7 +109,8 @@ open /Applications/PinchLaunchpad.app
 要去掉这个停顿，可以让应用在网格显示期间拦下系统手势。在 macOS 27.3 上，这需要在 系统设置 > 隐私与安全 > 系统与App保护覆盖 里添加 PinchLaunchpad。授权前请了解：
 
 - macOS 会显示一长串警告，因为这项权限在技术上允许应用查看和控制所有输入。PinchLaunchpad 只用它做一件事：网格显示期间丢弃系统的抓拢、张开手势事件。代码在 [`GestureTap.swift`](Sources/PinchLaunchpad/GestureTap.swift)。
-- 默认的临时签名下，授权绑定的是当前这一份程序文件，每次重新编译都要重新授权。想避免的话，用自己的代码签名证书编译（在“钥匙串访问”里创建的自签名证书即可）：把证书名写进项目根目录的 `.signing-identity` 文件，或在编译时设置 `SIGN_IDENTITY`。之后授权跟着证书走，重新编译不用再授权。请保管好证书的私钥，用它签名的程序都会继承这项授权。
+- 下载的编译版每个版本都用同一个证书签名，授权跟着证书走，升级后不用重新授权。
+- 自己从源码编译时，默认是临时签名，授权绑定的是当前这一份程序文件，每次重新编译都要重新授权。想避免的话，用自己的代码签名证书编译（在“钥匙串访问”里创建的自签名证书即可）：把证书名写进项目根目录的 `.signing-identity` 文件，或在编译时设置 `SIGN_IDENTITY`。之后授权跟着证书走，重新编译不用再授权。请保管好证书的私钥，用它签名的程序都会继承这项授权。
 - 拦截一旦失效，应用能发现，并自动退回上面那种做法。
 
 ## 实现方式
@@ -115,7 +130,7 @@ open /Applications/PinchLaunchpad.app
 /Applications/PinchLaunchpad.app/Contents/MacOS/PinchLaunchpad --cmd toggle
 ```
 
-另外还有 `show`、`hide`、`dock:hide` 和 `dock:show`。
+另外还有 `show`、`hide`、`dock:hide`、`dock:show`，以及开关开机自动启动的 `login:on` 和 `login:off`。
 
 ## 文件位置
 
@@ -127,7 +142,7 @@ open /Applications/PinchLaunchpad.app
 - 只在一台机器上验证过（14 英寸 MacBook Pro，单显示器）
 - 编译脚本不支持 Intel 芯片的 Mac
 - 没有设置窗口
-- 暂时没有编译好并经过公证的安装包
+- 编译好的应用没有经过 Apple 公证，首次打开需要手动放行
 
 欢迎反馈问题，附上手势日志会更容易定位。
 
