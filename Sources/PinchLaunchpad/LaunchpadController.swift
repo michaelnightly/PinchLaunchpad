@@ -220,8 +220,9 @@ final class LaunchpadController: NSObject {
         let fade = CABasicAnimation(keyPath: "opacity")
         fade.fromValue = open ? 0 : shownAlpha
         fade.toValue = open ? Float(progress) : 0
-        fade.duration = open ? 0.16 : 0.17
-        fade.timingFunction = open ? .easeOut : .standard
+        // 展开时起步放缓：最初几帧面板还很小、圆角被压扁，这时让文件夹图标自己的底板留着。
+        fade.duration = open ? 0.18 : 0.17
+        fade.timingFunction = .standard
         if !open {
             // 先缩回去一段再淡出，和主网格里的文件夹图标交接。
             fade.beginTime = layer.convertTime(CACurrentMediaTime(), from: nil) + 0.1

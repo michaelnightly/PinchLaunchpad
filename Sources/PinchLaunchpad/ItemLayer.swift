@@ -202,6 +202,25 @@ final class ItemLayer: CALayer {
         return CGRect(x: center.x - side / 2, y: center.y - side / 2, width: side, height: side)
     }
 
+    /// 图标（不含名称）中心相对本图层锚点的偏移。
+    var iconOffset: CGPoint {
+        CGPoint(x: iconRect.midX - bounds.width * anchorPoint.x, y: iconRect.midY - bounds.height * anchorPoint.y)
+    }
+
+    /// 九宫格小图标整体显示或隐藏。文件夹展开时，小图标由飞出去的应用图标顶替；收起时再接回来。
+    func fadeMinis(from start: Float? = nil, to opacity: Float, duration: CFTimeInterval = 0, delay: CFTimeInterval = 0) {
+        for mini in minis {
+            if duration > 0 {
+                mini.animate("opacity", from: start, to: opacity, duration: duration, delay: delay, timing: .standard)
+            } else {
+                withoutActions {
+                    mini.removeAnimation(forKey: "opacity")
+                    mini.opacity = opacity
+                }
+            }
+        }
+    }
+
     func setMiniHidden(_ slot: Int, _ hidden: Bool) {
         guard slot < minis.count else { return }
         withoutActions { minis[slot].opacity = hidden ? 0 : 1 }

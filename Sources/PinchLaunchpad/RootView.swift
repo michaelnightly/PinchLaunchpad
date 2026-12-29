@@ -287,42 +287,51 @@ final class RootView: NSView, NSTextFieldDelegate {
         return item.convert(item.tileRect, to: contentLayer)
     }
 
-    /// 文件夹开合的几何关系：面板和里面的图标，都按“面板 ↔ 图标底板”这一个线性映射移动，
-    /// 所以图标始终待在正在变大（变小）的面板里。图标自身等比缩放，不会被压扁。
+    /// 文件夹开合的几何关系。面板从图标底板长到面板大小；里面的图标从底板九宫格里各自对应的小图标出发，
+    /// 所以动画第一帧和文件夹图标完全重合。第十个起的图标在九宫格里没有位置，从底板中央那一格出来。
     private struct FolderMotion {
-        let tile: CGRect
-        let panel: CGRect
-        let itemScale: CGFloat
+        let panelTransform: CATransform3D
+        /// 九宫格各格在主视图坐标里的位置。
+        let slots: [CGRect]
+        /// 底板中央的一格。
+        let center: CGRect
+        let iconSide: CGFloat
 
-        init(tile: CGRect?, metrics m: Metrics) {
-            panel = m.folderPanel
-            // 找不到图标位置时（文件夹不在当前页），从面板中央的一小块放大。
-            self.tile = tile ?? panel.insetBy(dx: panel.width * 0.38, dy: panel.height * 0.38)
-            let sx = self.tile.width / panel.width
-            let sy = self.tile.height / panel.height
-            // 图标缩到相邻两个刚好不重叠的大小。
-            itemScale = max(0.04, min(sy, sx * m.cellW / m.iconSize))
+        /// index 为图标在文件夹里的序号，position 为它在主视图坐标里的位置。
+        func itemTransform(for item: ItemLayer, index: Int, position: CGPoint) -> CATransform3D {
+            let rect = index < slots.count ? slots[index] : center
+            let scale = rect.width / iconSide
+            let offset = item.iconOffset
+            let dx = rect.midX - position.x - scale * offset.x
+            let dy = rect.midY - position.y - scale * offset.y
+            return CATransform3DScale(CATransform3DMakeTranslation(dx, dy, 0), scale, scale, 1)
         }
 
-        /// 面板图层（锚点在面板中心）缩到图标底板时的变换。
-        var panelTransform: CATransform3D {
-            let move = CATransform3DMakeTranslation(tile.midX - panel.midX, tile.midY - panel.midY, 0)
-            return CATransform3DScale(move, tile.width / panel.width, tile.height / panel.height, 1)
-        }
-
-        /// 中心在 center（主视图坐标）的图标，缩进图标底板时的变换。
-        func itemTransform(center: CGPoint) -> CATransform3D {
-            let x = tile.minX + (center.x - panel.minX) * tile.width / panel.width
-            let y = tile.minY + (center.y - panel.minY) * tile.height / panel.height
-            return CATransform3DScale(CATransform3DMakeTranslation(x - center.x, y - center.y, 0), itemScale, itemScale, 1)
-        }
+        func startsInSlot(_ index: Int) -> Bool { index < slots.count }
     }
 
-    /// 文件夹当前页上的图标，以及各自在主视图坐标里的中心。
-    private func visibleFolderItems() -> [(item: ItemLayer, center: CGPoint)] {
-        folderGrid.currentKeys.compactMap { key in
+    private func folderMotion(for key: String) -> FolderMotion {
+        let panel = m.folderPanel
+        var tile = panel.insetBy(dx: panel.width * 0.38, dy: panel.height * 0.38)
+        var slots: [CGRect] = []
+        let side = m.iconSize * 0.17
+        var center = CGRect(x: panel.midX - side / 2, y: panel.midY - side / 2, width: side, height: side)
+        if let item = mainLayers[key], item.superlayer != nil {
+            tile = item.convert(item.tileRect, to: contentLayer)
+            slots = (0..<9).compactMap { item.miniRect($0) }.map { item.convert($0, to: contentLayer) }
+            if let rect = item.miniRect(9) { center = item.convert(rect, to: contentLayer) }
+        }
+        let move = CATransform3DMakeTranslation(tile.midX - panel.midX, tile.midY - panel.midY, 0)
+        return FolderMotion(panelTransform: CATransform3DScale(move, tile.width / panel.width, tile.height / panel.height, 1),
+                            slots: slots, center: center, iconSide: m.iconSize)
+    }
+
+    /// 文件夹当前页上的图标：在文件夹里的序号，以及在主视图坐标里的位置。
+    private func visibleFolderItems() -> [(item: ItemLayer, index: Int, position: CGPoint)] {
+        let base = folderGrid.page * Metrics.perPage
+        return folderGrid.currentKeys.enumerated().compactMap { i, key in
             guard let item = folderLayers[key], let parent = item.superlayer else { return nil }
-            return (item, parent.convert(item.position, to: contentLayer))
+            return (item, base + i, parent.convert(item.position, to: contentLayer))
         }
     }
 
@@ -333,11 +342,16 @@ final class RootView: NSView, NSTextFieldDelegate {
             folderGrid.dots?.opacity = 1
             for item in folderLayers.values {
                 item.removeAnimation(forKey: "transform")
+                item.removeAnimation(forKey: "opacity")
+                item.label.removeAnimation(forKey: "opacity")
                 item.transform = CATransform3DIdentity
+                item.opacity = 1
+                item.label.opacity = 1
             }
             folderContainer.isHidden = hidden
             folderContainer.opacity = 1
             folderPanel.transform = CATransform3DIdentity
+            folderPanel.opacity = 1
             folderTitle.opacity = 1
             folderTitle.transform = CATransform3DIdentity
         }
@@ -355,26 +369,32 @@ final class RootView: NSView, NSTextFieldDelegate {
         folderGrid.setPage(0, animated: false)
         // 图标位置要在主网格后退之前取。
         let tile = folderTileRect(for: key)
+        let motion = folderMotion(for: key)
         resetFolderLayers(hidden: false)
         withoutActions { folderTitle.string = folder.name }
         if animated {
-            let motion = FolderMotion(tile: tile, metrics: m)
             let spring = FolderSpring.open
             let identity = NSValue(caTransform3D: CATransform3DIdentity)
-            // 面板和图标一起从文件夹图标处长出来。
             folderPanel.spring("transform", from: NSValue(caTransform3D: motion.panelTransform), to: identity,
                                stiffness: spring.stiffness, damping: spring.damping)
-            for (item, center) in visibleFolderItems() {
-                item.spring("transform", from: NSValue(caTransform3D: motion.itemTransform(center: center)), to: identity,
+            folderPanel.animate("opacity", from: 0.0, to: 1.0, duration: 0.18, timing: .standard)
+            // 应用图标从九宫格里的小图标位置出发，第一帧和文件夹图标重合；名称等展开一些再出现。
+            for (item, index, position) in visibleFolderItems() {
+                let start = motion.itemTransform(for: item, index: index, position: position)
+                item.spring("transform", from: NSValue(caTransform3D: start), to: identity,
                             stiffness: spring.stiffness, damping: spring.damping)
+                item.label.animate("opacity", from: 0.0, to: 1.0, duration: 0.2, delay: 0.12)
+                if !motion.startsInSlot(index) {
+                    item.animate("opacity", from: 0.0, to: 1.0, duration: 0.18, delay: 0.03)
+                }
             }
-            folderContainer.animate("opacity", from: 0.0, to: 1.0, duration: 0.16)
-            // 标题和页码点等面板长开一些再出现。
+            // 底板上的小图标由飞出去的应用图标顶替。
+            mainLayers[key]?.fadeMinis(to: 0)
             folderTitle.animate("opacity", from: 0.0, to: 1.0, duration: 0.24, delay: 0.14)
             folderTitle.spring("transform.scale", from: 0.9, to: 1.0, stiffness: spring.stiffness, damping: spring.damping)
             folderGrid.dots?.animate("opacity", from: 0.0, to: 1.0, duration: 0.2, delay: 0.2)
-            // 主网格略微后退并淡出。
-            mainGrid.animate("opacity", to: 0.0, duration: 0.22)
+            // 主网格略微后退并淡出。起步放缓，让文件夹图标的底板多留一会儿，和长大的面板交接。
+            mainGrid.animate("opacity", to: 0.0, duration: 0.22, timing: .standard)
             mainGrid.spring("transform.scale", to: 0.94, stiffness: spring.stiffness, damping: spring.damping)
         } else {
             withoutActions {
@@ -398,17 +418,22 @@ final class RootView: NSView, NSTextFieldDelegate {
             // 先让主网格回到原大小（模型值立即生效），这样取到的图标位置是它最终所在的位置。
             mainGrid.spring("transform.scale", to: 1.0, stiffness: spring.stiffness, damping: spring.damping)
             let tile = folderTileRect(for: key)
+            let motion = folderMotion(for: key)
             controller.setFolderGlass(open: false, tile: tile, animated: true)
-            let motion = FolderMotion(tile: tile, metrics: m)
             folderPanel.spring("transform", to: NSValue(caTransform3D: motion.panelTransform),
                                stiffness: spring.stiffness, damping: spring.damping)
-            for (item, center) in visibleFolderItems() {
-                item.spring("transform", to: NSValue(caTransform3D: motion.itemTransform(center: center)),
-                            stiffness: spring.stiffness, damping: spring.damping)
+            for (item, index, position) in visibleFolderItems() {
+                let end = motion.itemTransform(for: item, index: index, position: position)
+                item.spring("transform", to: NSValue(caTransform3D: end), stiffness: spring.stiffness, damping: spring.damping)
+                item.label.animate("opacity", to: 0.0, duration: 0.1, timing: .standard)
+                if !motion.startsInSlot(index) {
+                    item.animate("opacity", to: 0.0, duration: 0.14, timing: .standard)
+                }
             }
             folderTitle.animate("opacity", to: 0.0, duration: 0.12, timing: .standard)
             folderGrid.dots?.animate("opacity", to: 0.0, duration: 0.1, timing: .standard)
-            // 面板缩回去一段之后再淡出，和主网格里的文件夹图标交接。
+            // 图标缩回九宫格的位置后淡出，底板上的小图标同时淡入，两边交接。
+            mainLayers[key]?.fadeMinis(from: 0, to: 1, duration: 0.17, delay: 0.1)
             folderContainer.animate("opacity", to: 0.0, duration: 0.17, delay: 0.1, timing: .standard) { [weak self] in
                 guard let self, self.openFolderKey == nil else { return }
                 self.resetFolderLayers(hidden: true)
@@ -417,6 +442,7 @@ final class RootView: NSView, NSTextFieldDelegate {
         } else {
             controller.setFolderGlass(open: false, tile: nil, animated: false)
             resetFolderLayers(hidden: true)
+            mainLayers[key]?.fadeMinis(to: 1)
             withoutActions {
                 mainGrid.removeAnimation(forKey: "transform.scale")
                 mainGrid.setValue(1.0, forKeyPath: "transform.scale")
